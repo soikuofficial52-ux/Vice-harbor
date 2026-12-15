@@ -8,49 +8,52 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Get repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Show environment
+        run: |
+          node -v
+          java -version 2>&1
+          echo "ANDROID_HOME=$ANDROID_HOME"
 
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses > /dev/null || true
+      - name: Accept licenses
+        run: |
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          fi
 
-      - name: Install Android SDK 34
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
-      - name: Create Capacitor Android project
+      - name: Create Capacitor project
         run: |
           test -f www/index.html
           npm init -y
-          npm pkg set name="vice-harbor" version="1.0.0" description="Vice Harbor mobile game"
+          npm pkg set name="vice-harbor" version="1.0.0"
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "Vice Harbor" "com.viceharbor.game" --web-dir=www
           npx cap add android
           npx cap sync android
           chmod +x android/gradlew
 
-      - name: Build debug APK
+      - name: Point Gradle at Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=$SDK" > android/local.properties
+
+      - name: Build APK
         run: |
           cd android
           ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: ViceHarbor-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
